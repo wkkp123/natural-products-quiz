@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>천연물화학 구조식 퀴즈 &amp; 골격별 총정리</title>
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <header class="topbar">
@@ -152,6 +152,10 @@
               <button id="btn-next-q" class="btn btn-primary">다음 문제 →</button>
             </div>
             <div class="exp-grid" id="exp-details"></div>
+            <div class="note-box" id="exp-note-wrap">
+              <label for="exp-note-input">📝 내 메모 (자동 저장)</label>
+              <textarea id="exp-note-input" rows="2" placeholder="이 성분의 암기 팁, 기출 포인트, 헷갈리는 구조 특징 등을 적어두세요..."></textarea>
+            </div>
             <div class="exp-pdf-wrap hidden" id="exp-pdf-wrap">
               <h4>📄 강의자료 원본 PDF 구조식 비교</h4>
               <div class="exp-pdf-thumbs" id="exp-pdf-thumbs"></div>
@@ -185,11 +189,11 @@
           <button type="button" id="btn-ref-bookmark-only" class="btn btn-star-filter">
             ⭐ 체크만 보기 (<span id="ref-bookmark-count">0</span>)
           </button>
-          <button type="button" id="btn-export-bookmarks" class="btn btn-ghost" title="체크한 성분 목록을 JSON 파일로 저장하여 공유">
-            📤 체크 내보내기
+          <button type="button" id="btn-export-bookmarks" class="btn btn-ghost" title="체크한 성분과 메모를 JSON 파일로 저장하여 공유">
+            📤 체크·메모 내보내기
           </button>
-          <button type="button" id="btn-import-bookmarks" class="btn btn-ghost" title="공유받은 체크 목록 파일 불러오기">
-            📥 체크 불러오기
+          <button type="button" id="btn-import-bookmarks" class="btn btn-ghost" title="공유받은 체크·메모 파일 불러오기">
+            📥 체크·메모 불러오기
           </button>
           <input type="file" id="input-import-bookmarks" accept=".json,application/json" class="hidden" />
           <div class="seg-control" id="ref-view-group">
@@ -320,7 +324,7 @@
     </div>
   </div>
 
-  <script src="data.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="data.js?v=4"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

@@ -170,6 +170,50 @@ body {
 }
 .rev-row { justify-content: space-between; }
 .rev-row-left { display: flex; align-items: center; gap: 12px; }
+
+/* Per-compound Notes */
+.note-box {
+  margin-top: 14px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.note-box label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #92400e;
+  margin-bottom: 6px;
+}
+.note-box textarea {
+  width: 100%;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  padding: 9px 11px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  background: #ffffff;
+  color: var(--text);
+  resize: vertical;
+  line-height: 1.45;
+}
+.note-box textarea:focus {
+  outline: none;
+  border-color: #d97706;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15);
+}
+.note-preview {
+  margin-top: 5px;
+  background: #fffbeb;
+  border-left: 3px solid #f59e0b;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 0.78rem;
+  color: #78350f;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
 .btn-success { background: var(--success); color: #fff; border-color: var(--success); }
 .btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
 .btn-link {

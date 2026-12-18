@@ -24,6 +24,7 @@
     quizMode: "mc",
     wrongIds: new Set(JSON.parse(localStorage.getItem("np_wrong_ids") || "[]")),
     bookmarkedIds: new Set(JSON.parse(localStorage.getItem("np_bookmarked_ids") || "[]")),
+    notes: JSON.parse(localStorage.getItem("np_notes") || "{}"),
     session: null,
     refCategory: "ALL",
     refView: "table",
@@ -79,25 +80,27 @@
 
   function exportBookmarks() {
     const ids = [...state.bookmarkedIds];
-    if (!ids.length) {
-      alert("체크한 성분이 아직 없습니다. 문제나 도감에서 ⭐ 체크 후 내보내기 해주세요!");
+    const noteKeys = Object.keys(state.notes);
+    if (!ids.length && !noteKeys.length) {
+      alert("체크한 성분이나 작성된 메모가 아직 없습니다!");
       return;
     }
     const validMap = new Map(COMPOUNDS.map((c) => [c.id, c.name]));
     const payload = {
       app: "natural-products-quiz",
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       count: ids.length,
       bookmarkedIds: ids,
       names: ids.map((id) => validMap.get(id) || id),
+      notes: state.notes,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     const dateStr = new Date().toISOString().slice(0, 10);
     a.href = url;
-    a.download = `천연물화학_체크목록_${dateStr}.json`;
+    a.download = `천연물화학_체크메모_${dateStr}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -114,36 +117,51 @@
           ? parsed
           : Array.isArray(parsed.bookmarkedIds)
           ? parsed.bookmarkedIds
-          : null;
-        if (!rawIds) {
-          alert("올바른 체크 목록 파일(.json)이 아닙니다.");
-          return;
-        }
+          : [];
+        const rawNotes = parsed && typeof parsed.notes === "object" && !Array.isArray(parsed.notes) && parsed.notes !== null
+          ? parsed.notes
+          : {};
+
         const validSet = new Set(COMPOUNDS.map((c) => c.id));
         const validImported = rawIds.filter((id) => validSet.has(id));
-        if (!validImported.length) {
-          alert("파일 안에 일치하는 성분 데이터가 없습니다.");
+        const validNotes = {};
+        Object.keys(rawNotes).forEach((k) => {
+          if (validSet.has(k) && String(rawNotes[k] || "").trim()) {
+            validNotes[k] = String(rawNotes[k]);
+          }
+        });
+        const importedNoteCnt = Object.keys(validNotes).length;
+
+        if (!validImported.length && !importedNoteCnt) {
+          alert("파일 안에 일치하는 체크/메모 데이터가 없습니다.");
           return;
         }
 
         let replace = true;
-        if (state.bookmarkedIds.size > 0) {
+        const hasExisting = state.bookmarkedIds.size > 0 || Object.keys(state.notes).length > 0;
+        if (hasExisting) {
           replace = confirm(
-            `불러온 체크 성분 ${validImported.length}개를 적용합니다.\n\n[확인] 기존 내 체크(${state.bookmarkedIds.size}개)를 지우고 파일 내용으로 교체\n[취소] 기존 내 체크에 합치기`
+            `불러온 체크 ${validImported.length}개 · 메모 ${importedNoteCnt}개를 적용합니다.\n\n[확인] 기존 내 체크·메모를 지우고 파일 내용으로 교체\n[취소] 기존 내 체크·메모에 합치기`
           );
         }
         if (replace) {
           state.bookmarkedIds = new Set(validImported);
+          state.notes = validNotes;
         } else {
           validImported.forEach((id) => state.bookmarkedIds.add(id));
+          Object.assign(state.notes, validNotes);
         }
         saveBookmarkedIds();
-        // Refresh current quiz bookmark button if a quiz is open
+        localStorage.setItem("np_notes", JSON.stringify(state.notes));
         if (state.session && state.session.questions[state.session.index]) {
           updateQuestionBookmarkBtn(state.session.questions[state.session.index]);
         }
-        openBookmarkedConcepts();
-        alert(`✅ 총 ${state.bookmarkedIds.size}개 체크 성분이 적용되었습니다!`);
+        if (state.bookmarkedIds.size > 0) {
+          openBookmarkedConcepts();
+        } else {
+          renderReference();
+        }
+        alert(`✅ 체크 ${state.bookmarkedIds.size}개, 메모 ${Object.keys(state.notes).length}개가 적용되었습니다!`);
       } catch (err) {
         alert("파일을 읽는 중 오류가 발생했습니다. JSON 파일인지 확인해 주세요.");
       }
@@ -156,6 +174,20 @@
     else state.bookmarkedIds.add(id);
     saveBookmarkedIds();
     return state.bookmarkedIds.has(id);
+  }
+
+  function getNote(id) {
+    return state.notes[id] || "";
+  }
+
+  function setNote(id, text) {
+    const trimmed = String(text || "");
+    if (trimmed.trim()) {
+      state.notes[id] = trimmed;
+    } else {
+      delete state.notes[id];
+    }
+    localStorage.setItem("np_notes", JSON.stringify(state.notes));
   }
 
   function updateQuestionBookmarkBtn(item) {
@@ -432,6 +464,15 @@
       ${item.test ? `<div class="exp-item"><strong>확인시험 / 정색반응</strong><span>${escHtml(item.test)}</span></div>` : ""}
     `;
 
+    const noteInput = document.getElementById("exp-note-input");
+    if (noteInput) {
+      noteInput.value = getNote(item.id);
+      noteInput.oninput = (e) => {
+        setNote(item.id, e.target.value);
+        renderReference();
+      };
+    }
+
     const pdfWrap = document.getElementById("exp-pdf-wrap");
     const thumbs = document.getElementById("exp-pdf-thumbs");
     if (item.pdf_images && item.pdf_images.length) {
@@ -572,6 +613,7 @@
 
   // Keyboard shortcuts
   document.addEventListener("keydown", (e) => {
+    if (e.target && (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT")) return;
     if (!state.session || document.getElementById("quiz-stage").classList.contains("hidden")) return;
     if (e.key === "b" || e.key === "B") {
       document.getElementById("btn-q-bookmark").click();
@@ -608,7 +650,7 @@
       if (state.refOnlyBookmarked && !state.bookmarkedIds.has(c.id)) return false;
       if (state.refCategory !== "ALL" && c.category !== state.refCategory) return false;
       if (!q) return true;
-      const hay = `${c.name} ${c.name_ko} ${c.category} ${c.subcategory} ${c.skeleton} ${c.pathway} ${c.source} ${c.activity} ${c.test}`.toLowerCase();
+      const hay = `${c.name} ${c.name_ko} ${c.category} ${c.subcategory} ${c.skeleton} ${c.pathway} ${c.source} ${c.activity} ${c.test} ${getNote(c.id)}`.toLowerCase();
       return hay.includes(q);
     });
 
@@ -667,10 +709,11 @@
           items.forEach((c) => {
             const tr = document.createElement("tr");
             const isMarked = state.bookmarkedIds.has(c.id);
+            const note = getNote(c.id);
             tr.innerHTML = `
               <td style="text-align:center;"><button type="button" class="mini-star-btn ${isMarked ? "active" : ""}" title="체크">${isMarked ? "★" : "☆"}</button></td>
               <td>${c.structure_image ? `<img class="tbl-struct-img" src="${c.structure_image}" loading="lazy" alt="${escHtml(c.name)}" />` : "-"}</td>
-              <td><strong>${escHtml(c.name)}</strong>${c.name_ko ? `<br/><span class="muted">${escHtml(c.name_ko)}</span>` : ""}</td>
+              <td><strong>${escHtml(c.name)}</strong>${c.name_ko ? `<br/><span class="muted">${escHtml(c.name_ko)}</span>` : ""}${note ? `<div class="note-preview">📝 ${escHtml(note)}</div>` : ""}</td>
               <td>${escHtml(c.skeleton)}</td>
               <td>${escHtml(c.pathway || "-")}</td>
               <td>${escHtml(c.source || "-")}</td>
@@ -694,6 +737,7 @@
           items.forEach((c) => {
             const card = document.createElement("div");
             const isMarked = state.bookmarkedIds.has(c.id);
+            const note = getNote(c.id);
             card.className = "comp-card";
             card.innerHTML = `
               <div class="comp-card-img">${c.structure_image ? `<img src="${c.structure_image}" loading="lazy" alt="${escHtml(c.name)}" />` : "이미지 없음"}</div>
@@ -706,6 +750,7 @@
               </div>
               <div class="skel">${escHtml(c.skeleton)}</div>
               <div class="act">${escHtml(c.activity)}</div>
+              ${note ? `<div class="note-preview">📝 ${escHtml(note)}</div>` : ""}
             `;
             card.querySelector(".mini-star-btn").addEventListener("click", (e) => {
               e.stopPropagation();
@@ -840,12 +885,20 @@
         <div class="exp-item"><strong>약리작용 · 특징</strong><span>${escHtml(c.activity || "-")}</span></div>
         ${c.test ? `<div class="exp-item"><strong>확인시험 · 정색반응</strong><span>${escHtml(c.test)}</span></div>` : ""}
       </div>
+      <div class="note-box">
+        <label for="modal-note-input">📝 내 메모 (자동 저장)</label>
+        <textarea id="modal-note-input" rows="3" placeholder="이 성분의 암기 팁, 기출 포인트, 헷갈리는 구조 특징 등을 적어두세요...">${escHtml(getNote(c.id))}</textarea>
+      </div>
       ${pdfHtml}
     `;
     modalBody.querySelector("#modal-star-btn").addEventListener("click", (e) => {
       const now = toggleBookmark(c.id);
       e.currentTarget.classList.toggle("active", now);
       e.currentTarget.textContent = now ? "⭐ 체크됨" : "☆ 체크";
+      renderReference();
+    });
+    modalBody.querySelector("#modal-note-input").addEventListener("input", (e) => {
+      setNote(c.id, e.target.value);
       renderReference();
     });
     modalOverlay.classList.remove("hidden");

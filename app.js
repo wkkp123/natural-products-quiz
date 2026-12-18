@@ -23,10 +23,12 @@
     quizType: "structure_to_name",
     quizMode: "mc",
     wrongIds: new Set(JSON.parse(localStorage.getItem("np_wrong_ids") || "[]")),
+    bookmarkedIds: new Set(JSON.parse(localStorage.getItem("np_bookmarked_ids") || "[]")),
     session: null,
     refCategory: "ALL",
     refView: "table",
     refSearch: "",
+    refOnlyBookmarked: false,
     galChapter: "ALL",
     galSearch: "",
     galLimit: 48,
@@ -41,6 +43,32 @@
     const cnt = state.wrongIds.size;
     document.getElementById("wrong-count").textContent = cnt;
     document.getElementById("btn-start-wrong").disabled = cnt === 0;
+  }
+
+  function saveBookmarkedIds() {
+    localStorage.setItem("np_bookmarked_ids", JSON.stringify([...state.bookmarkedIds]));
+    updateBookmarkBadges();
+  }
+
+  function updateBookmarkBadges() {
+    const cnt = state.bookmarkedIds.size;
+    document.getElementById("bookmark-count").textContent = cnt;
+    document.getElementById("ref-bookmark-count").textContent = cnt;
+    document.getElementById("btn-start-bookmark").disabled = cnt === 0;
+  }
+
+  function toggleBookmark(id) {
+    if (state.bookmarkedIds.has(id)) state.bookmarkedIds.delete(id);
+    else state.bookmarkedIds.add(id);
+    saveBookmarkedIds();
+    return state.bookmarkedIds.has(id);
+  }
+
+  function updateQuestionBookmarkBtn(item) {
+    const btn = document.getElementById("btn-q-bookmark");
+    const isChecked = state.bookmarkedIds.has(item.id);
+    btn.classList.toggle("active", isChecked);
+    btn.textContent = isChecked ? "⭐ 체크됨" : "☆ 체크";
   }
 
   function shuffle(arr) {
@@ -71,10 +99,11 @@
   });
 
   // ==================== QUIZ SETUP ====================
-  function getQuizPool(onlyWrong = false) {
+  function getQuizPool(filterMode = "normal") {
     return COMPOUNDS.filter((c) => {
       if (!c.structure_image) return false;
-      if (onlyWrong) return state.wrongIds.has(c.id);
+      if (filterMode === "wrong") return state.wrongIds.has(c.id);
+      if (filterMode === "bookmark") return state.bookmarkedIds.has(c.id);
       return state.selectedCategories.has(c.category);
     });
   }
@@ -101,7 +130,7 @@
   }
 
   function updatePoolCount() {
-    const cnt = getQuizPool(false).length;
+    const cnt = getQuizPool("normal").length;
     document.getElementById("pool-count").textContent = cnt;
     document.getElementById("btn-start-quiz").disabled = cnt === 0;
   }
@@ -134,11 +163,11 @@
   });
 
   // ==================== QUIZ ENGINE ====================
-  function startQuiz(onlyWrong = false) {
-    const pool = getQuizPool(onlyWrong);
+  function startQuiz(filterMode = "normal") {
+    const pool = getQuizPool(filterMode);
     if (!pool.length) return;
     const countVal = parseInt(document.getElementById("quiz-count").value, 10) || 20;
-    const questions = shuffle(pool).slice(0, onlyWrong ? pool.length : Math.min(countVal, pool.length));
+    const questions = shuffle(pool).slice(0, filterMode !== "normal" ? pool.length : Math.min(countVal, pool.length));
 
     state.session = {
       questions,
@@ -146,7 +175,8 @@
       score: 0,
       results: [],
       answered: false,
-      onlyWrong,
+      onlyWrong: filterMode === "wrong",
+      filterMode,
     };
 
     document.getElementById("quiz-setup").classList.add("hidden");
@@ -205,6 +235,7 @@
     document.getElementById("q-progress-label").textContent = `${s.index + 1} / ${s.questions.length}`;
     document.getElementById("q-score-label").textContent = `정답 ${s.score}`;
     document.getElementById("q-progress-fill").style.width = `${(s.index / s.questions.length) * 100}%`;
+    updateQuestionBookmarkBtn(item);
 
     const metaEl = document.getElementById("q-meta");
     const promptEl = document.getElementById("q-prompt");
@@ -351,15 +382,26 @@
     listEl.innerHTML = "";
     s.results.forEach((r) => {
       const row = document.createElement("div");
+      const isMarked = state.bookmarkedIds.has(r.item.id);
       row.className = "rev-row " + (r.isCorrect ? "ok" : "no");
       row.innerHTML = `
-        <img src="${r.item.structure_image}" alt="" />
-        <div>
-          <strong>${r.isCorrect ? "✅" : "❌"} ${escHtml(r.item.name)} ${r.item.name_ko ? `(${escHtml(r.item.name_ko)})` : ""}</strong>
-          <div class="muted">${escHtml(r.item.category)} · ${escHtml(r.item.subcategory)} · ${escHtml(r.item.skeleton)}</div>
+        <div class="rev-row-left">
+          <img src="${r.item.structure_image}" alt="" />
+          <div>
+            <strong>${r.isCorrect ? "✅" : "❌"} ${escHtml(r.item.name)} ${r.item.name_ko ? `(${escHtml(r.item.name_ko)})` : ""}</strong>
+            <div class="muted">${escHtml(r.item.category)} · ${escHtml(r.item.subcategory)} · ${escHtml(r.item.skeleton)}</div>
+          </div>
         </div>
+        <button type="button" class="mini-star-btn ${isMarked ? "active" : ""}" title="체크 토글">${isMarked ? "★" : "☆"}</button>
       `;
       row.style.cursor = "pointer";
+      row.querySelector(".mini-star-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        const now = toggleBookmark(r.item.id);
+        e.currentTarget.classList.toggle("active", now);
+        e.currentTarget.textContent = now ? "★" : "☆";
+        renderReference();
+      });
       row.addEventListener("click", () => openCompoundModal(r.item));
       listEl.appendChild(row);
     });
@@ -391,8 +433,16 @@
     advanceQuestion();
   });
 
-  document.getElementById("btn-start-quiz").addEventListener("click", () => startQuiz(false));
-  document.getElementById("btn-start-wrong").addEventListener("click", () => startQuiz(true));
+  document.getElementById("btn-start-quiz").addEventListener("click", () => startQuiz("normal"));
+  document.getElementById("btn-start-wrong").addEventListener("click", () => startQuiz("wrong"));
+  document.getElementById("btn-start-bookmark").addEventListener("click", () => startQuiz("bookmark"));
+  document.getElementById("btn-q-bookmark").addEventListener("click", () => {
+    if (!state.session) return;
+    const item = state.session.questions[state.session.index];
+    toggleBookmark(item.id);
+    updateQuestionBookmarkBtn(item);
+    renderReference();
+  });
   document.getElementById("btn-next-q").addEventListener("click", advanceQuestion);
   document.getElementById("btn-quit-quiz").addEventListener("click", () => {
     document.getElementById("quiz-stage").classList.add("hidden");
@@ -402,12 +452,14 @@
     document.getElementById("quiz-result").classList.add("hidden");
     document.getElementById("quiz-setup").classList.remove("hidden");
   });
-  document.getElementById("btn-retry-wrong").addEventListener("click", () => startQuiz(true));
+  document.getElementById("btn-retry-wrong").addEventListener("click", () => startQuiz("wrong"));
 
   // Keyboard shortcuts
   document.addEventListener("keydown", (e) => {
     if (!state.session || document.getElementById("quiz-stage").classList.contains("hidden")) return;
-    if (e.key === " " && state.quizMode === "flashcard" && !document.getElementById("btn-fc-reveal").classList.contains("hidden")) {
+    if (e.key === "b" || e.key === "B") {
+      document.getElementById("btn-q-bookmark").click();
+    } else if (e.key === " " && state.quizMode === "flashcard" && !document.getElementById("btn-fc-reveal").classList.contains("hidden")) {
       e.preventDefault();
       document.getElementById("btn-fc-reveal").click();
     } else if (e.key === "Enter" && state.session.answered && state.quizMode === "mc") {
@@ -437,6 +489,7 @@
   function renderReference() {
     const q = state.refSearch.trim().toLowerCase();
     const filtered = COMPOUNDS.filter((c) => {
+      if (state.refOnlyBookmarked && !state.bookmarkedIds.has(c.id)) return false;
       if (state.refCategory !== "ALL" && c.category !== state.refCategory) return false;
       if (!q) return true;
       const hay = `${c.name} ${c.name_ko} ${c.category} ${c.subcategory} ${c.skeleton} ${c.pathway} ${c.source} ${c.activity} ${c.test}`.toLowerCase();
@@ -482,6 +535,7 @@
           tbl.innerHTML = `
             <thead>
               <tr>
+                <th>체크</th>
                 <th>구조식</th>
                 <th>성분명</th>
                 <th>기본 골격</th>
@@ -496,7 +550,9 @@
           const tbody = tbl.querySelector("tbody");
           items.forEach((c) => {
             const tr = document.createElement("tr");
+            const isMarked = state.bookmarkedIds.has(c.id);
             tr.innerHTML = `
+              <td style="text-align:center;"><button type="button" class="mini-star-btn ${isMarked ? "active" : ""}" title="체크">${isMarked ? "★" : "☆"}</button></td>
               <td>${c.structure_image ? `<img class="tbl-struct-img" src="${c.structure_image}" loading="lazy" alt="${escHtml(c.name)}" />` : "-"}</td>
               <td><strong>${escHtml(c.name)}</strong>${c.name_ko ? `<br/><span class="muted">${escHtml(c.name_ko)}</span>` : ""}</td>
               <td>${escHtml(c.skeleton)}</td>
@@ -506,6 +562,11 @@
               <td>${escHtml(c.test || "-")}</td>
             `;
             tr.style.cursor = "pointer";
+            tr.querySelector(".mini-star-btn").addEventListener("click", (e) => {
+              e.stopPropagation();
+              toggleBookmark(c.id);
+              renderReference();
+            });
             tr.addEventListener("click", () => openCompoundModal(c));
             tbody.appendChild(tr);
           });
@@ -516,14 +577,25 @@
           grid.className = "cards-grid";
           items.forEach((c) => {
             const card = document.createElement("div");
+            const isMarked = state.bookmarkedIds.has(c.id);
             card.className = "comp-card";
             card.innerHTML = `
               <div class="comp-card-img">${c.structure_image ? `<img src="${c.structure_image}" loading="lazy" alt="${escHtml(c.name)}" />` : "이미지 없음"}</div>
-              <h4>${escHtml(c.name)}</h4>
-              ${c.name_ko ? `<div class="ko">${escHtml(c.name_ko)}</div>` : ""}
+              <div class="card-top-row">
+                <div>
+                  <h4>${escHtml(c.name)}</h4>
+                  ${c.name_ko ? `<div class="ko">${escHtml(c.name_ko)}</div>` : ""}
+                </div>
+                <button type="button" class="mini-star-btn ${isMarked ? "active" : ""}" title="체크">${isMarked ? "★" : "☆"}</button>
+              </div>
               <div class="skel">${escHtml(c.skeleton)}</div>
               <div class="act">${escHtml(c.activity)}</div>
             `;
+            card.querySelector(".mini-star-btn").addEventListener("click", (e) => {
+              e.stopPropagation();
+              toggleBookmark(c.id);
+              renderReference();
+            });
             card.addEventListener("click", () => openCompoundModal(c));
             grid.appendChild(card);
           });
@@ -536,6 +608,11 @@
 
   document.getElementById("ref-search").addEventListener("input", (e) => {
     state.refSearch = e.target.value;
+    renderReference();
+  });
+  document.getElementById("btn-ref-bookmark-only").addEventListener("click", (e) => {
+    state.refOnlyBookmarked = !state.refOnlyBookmarked;
+    e.currentTarget.classList.toggle("active", state.refOnlyBookmarked);
     renderReference();
   });
   document.querySelectorAll("#ref-view-group .seg-btn").forEach((btn) => {
@@ -629,11 +706,15 @@
         </div>
       `;
     }
+    const isMarked = state.bookmarkedIds.has(c.id);
     modalBody.innerHTML = `
-      <div class="q-meta">
-        <span class="tag tag-primary">${escHtml(c.category)}</span>
-        <span class="tag">${escHtml(c.subcategory)}</span>
-        <span class="tag">${escHtml(c.skeleton)}</span>
+      <div class="q-header-row" style="padding-right:42px;">
+        <div class="q-meta">
+          <span class="tag tag-primary">${escHtml(c.category)}</span>
+          <span class="tag">${escHtml(c.subcategory)}</span>
+          <span class="tag">${escHtml(c.skeleton)}</span>
+        </div>
+        <button type="button" id="modal-star-btn" class="btn-bookmark ${isMarked ? "active" : ""}">${isMarked ? "⭐ 체크됨" : "☆ 체크"}</button>
       </div>
       <h2 style="margin:6px 0 2px;">${escHtml(c.name)} ${c.name_ko ? `<span class="muted" style="font-size:1rem;">(${escHtml(c.name_ko)})</span>` : ""}</h2>
       ${c.structure_image ? `<img class="modal-main-img" src="${c.structure_image}" alt="${escHtml(c.name)}" />` : ""}
@@ -645,6 +726,12 @@
       </div>
       ${pdfHtml}
     `;
+    modalBody.querySelector("#modal-star-btn").addEventListener("click", (e) => {
+      const now = toggleBookmark(c.id);
+      e.currentTarget.classList.toggle("active", now);
+      e.currentTarget.textContent = now ? "⭐ 체크됨" : "☆ 체크";
+      renderReference();
+    });
     modalOverlay.classList.remove("hidden");
   }
 
@@ -665,6 +752,7 @@
 
   // ==================== INIT ====================
   updateWrongBadge();
+  updateBookmarkBadges();
   renderCategoryChips();
   renderRefPills();
   renderReference();

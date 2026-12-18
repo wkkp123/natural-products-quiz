@@ -35,6 +35,9 @@
             <p class="muted">강의자료에 수록된 성분만 출제됩니다. (NIH PubChem 검증 구조식 + PDF 원본 비교 지원)</p>
           </div>
           <div class="wrong-badge-wrap">
+            <button id="btn-start-bookmark" class="btn btn-star" disabled>
+              ⭐ 체크한 문제 복습 (<span id="bookmark-count">0</span>)
+            </button>
             <button id="btn-start-wrong" class="btn btn-warn" disabled>
               🔁 오답노트 복습 (<span id="wrong-count">0</span>)
             </button>
@@ -117,7 +120,12 @@
         </div>
 
         <div class="question-card">
-          <div class="q-meta" id="q-meta"></div>
+          <div class="q-header-row">
+            <div class="q-meta" id="q-meta"></div>
+            <button type="button" id="btn-q-bookmark" class="btn-bookmark" title="나중에 다시 볼 문제로 체크 (단축키 B)">
+              ☆ 체크
+            </button>
+          </div>
           <h3 class="q-prompt" id="q-prompt"></h3>
 
           <div class="structure-stage" id="q-structure-wrap">
@@ -174,6 +182,9 @@
           <input type="text" id="ref-search" placeholder="성분명(영문/한글), 골격, 기원생약, 약리작용, 확인시험 검색..." />
         </div>
         <div class="ref-actions">
+          <button type="button" id="btn-ref-bookmark-only" class="btn btn-star-filter">
+            ⭐ 체크만 보기 (<span id="ref-bookmark-count">0</span>)
+          </button>
           <div class="seg-control" id="ref-view-group">
             <button type="button" class="seg-btn active" data-view="table">📋 골격별 표</button>
             <button type="button" class="seg-btn" data-view="cards">🃏 구조식 카드</button>

@@ -30,9 +30,12 @@
     refView: "table",
     refSearch: "",
     refOnlyBookmarked: false,
+    refOrderedList: [],
     galChapter: "ALL",
     galSearch: "",
     galLimit: 48,
+    galOrderedList: [],
+    modalContext: null,
   };
 
   function saveWrongIds() {
@@ -614,6 +617,22 @@
   // Keyboard shortcuts
   document.addEventListener("keydown", (e) => {
     if (e.target && (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT")) return;
+
+    // Modal arrow navigation (left/right/up/down) & Escape
+    if (!modalOverlay.classList.contains("hidden")) {
+      if (e.key === "Escape") {
+        closeModal();
+        return;
+      }
+      if (state.modalContext && (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "ArrowLeft" || e.key === "ArrowUp")) {
+        e.preventDefault();
+        const delta = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
+        stepModal(delta);
+        return;
+      }
+      return;
+    }
+
     if (!state.session || document.getElementById("quiz-stage").classList.contains("hidden")) return;
     if (e.key === "b" || e.key === "B") {
       document.getElementById("btn-q-bookmark").click();
@@ -672,6 +691,15 @@
       subMap.get(c.subcategory).push(c);
     });
 
+    // Save exact visual display order for arrow-key stepping
+    const ordered = [];
+    grouped.forEach((subMap) => {
+      subMap.forEach((items) => {
+        items.forEach((it) => ordered.push(it));
+      });
+    });
+    state.refOrderedList = ordered;
+
     grouped.forEach((subMap, cat) => {
       const sec = document.createElement("div");
       sec.className = "cat-section";
@@ -726,7 +754,10 @@
               toggleBookmark(c.id);
               renderReference();
             });
-            tr.addEventListener("click", () => openCompoundModal(c));
+            tr.addEventListener("click", () => {
+              const idx = state.refOrderedList.findIndex((x) => x.id === c.id);
+              openCompoundModal(c, { type: "compound", list: state.refOrderedList, index: idx });
+            });
             tbody.appendChild(tr);
           });
           scroll.appendChild(tbl);
@@ -757,7 +788,10 @@
               toggleBookmark(c.id);
               renderReference();
             });
-            card.addEventListener("click", () => openCompoundModal(c));
+            card.addEventListener("click", () => {
+              const idx = state.refOrderedList.findIndex((x) => x.id === c.id);
+              openCompoundModal(c, { type: "compound", list: state.refOrderedList, index: idx });
+            });
             grid.appendChild(card);
           });
           sec.appendChild(grid);
@@ -824,12 +858,13 @@
       return `${g.chapter_title} ${g.category} ${g.page_title} p.${g.page}`.toLowerCase().includes(q);
     });
 
+    state.galOrderedList = filtered;
     document.getElementById("gal-stats").textContent =
       `원본 강의 PDF에서 추출한 구조식 이미지: ${filtered.length}장 (전체 ${PDF_GALLERY.length}장)`;
 
     const grid = document.getElementById("gal-grid");
     grid.innerHTML = "";
-    filtered.slice(0, state.galLimit).forEach((g) => {
+    filtered.slice(0, state.galLimit).forEach((g, idx) => {
       const card = document.createElement("div");
       card.className = "gal-card";
       card.innerHTML = `
@@ -839,7 +874,13 @@
           <span>${escHtml(g.page_title || "강의 슬라이드 구조식")}</span>
         </div>
       `;
-      card.addEventListener("click", () => openImageModal(g.image, `${g.chapter_title} (p.${g.page})`, g.page_title));
+      card.addEventListener("click", () =>
+        openImageModal(g.image, `${g.chapter_title} (p.${g.page})`, g.page_title, {
+          type: "gallery",
+          list: state.galOrderedList,
+          index: idx,
+        })
+      );
       grid.appendChild(card);
     });
 
@@ -852,7 +893,47 @@
   const modalOverlay = document.getElementById("modal-overlay");
   const modalBody = document.getElementById("modal-body");
 
-  function openCompoundModal(c) {
+  function closeModal() {
+    modalOverlay.classList.add("hidden");
+    state.modalContext = null;
+  }
+
+  function stepModal(delta) {
+    const ctx = state.modalContext;
+    if (!ctx || !ctx.list || !ctx.list.length) return;
+    const nextIdx = ctx.index + delta;
+    if (nextIdx < 0 || nextIdx >= ctx.list.length) return;
+    const nextCtx = { type: ctx.type, list: ctx.list, index: nextIdx };
+    if (ctx.type === "compound") {
+      openCompoundModal(ctx.list[nextIdx], nextCtx);
+    } else if (ctx.type === "gallery") {
+      const g = ctx.list[nextIdx];
+      openImageModal(g.image, `${g.chapter_title} (p.${g.page})`, g.page_title, nextCtx);
+    }
+  }
+
+  function buildModalNavHtml(ctx) {
+    if (!ctx || !ctx.list || ctx.list.length <= 1 || ctx.index < 0) return "";
+    const hasPrev = ctx.index > 0;
+    const hasNext = ctx.index < ctx.list.length - 1;
+    return `
+      <div class="modal-nav-bar">
+        <button type="button" id="modal-prev-btn" class="btn btn-ghost" ${hasPrev ? "" : "disabled"}>← 이전 (↑/←)</button>
+        <span class="modal-nav-pos">${ctx.index + 1} / ${ctx.list.length}</span>
+        <button type="button" id="modal-next-btn" class="btn btn-primary" ${hasNext ? "" : "disabled"}>다음 (↓/→) →</button>
+      </div>
+    `;
+  }
+
+  function bindModalNavButtons() {
+    const prevBtn = modalBody.querySelector("#modal-prev-btn");
+    const nextBtn = modalBody.querySelector("#modal-next-btn");
+    if (prevBtn) prevBtn.addEventListener("click", () => stepModal(-1));
+    if (nextBtn) nextBtn.addEventListener("click", () => stepModal(1));
+  }
+
+  function openCompoundModal(c, ctx = null) {
+    state.modalContext = ctx && ctx.index >= 0 ? ctx : null;
     let pdfHtml = "";
     if (c.pdf_images && c.pdf_images.length) {
       pdfHtml = `
@@ -890,6 +971,7 @@
         <textarea id="modal-note-input" rows="3" placeholder="이 성분의 암기 팁, 기출 포인트, 헷갈리는 구조 특징 등을 적어두세요...">${escHtml(getNote(c.id))}</textarea>
       </div>
       ${pdfHtml}
+      ${buildModalNavHtml(state.modalContext)}
     `;
     modalBody.querySelector("#modal-star-btn").addEventListener("click", (e) => {
       const now = toggleBookmark(c.id);
@@ -901,22 +983,26 @@
       setNote(c.id, e.target.value);
       renderReference();
     });
+    bindModalNavButtons();
     modalOverlay.classList.remove("hidden");
   }
 
-  function openImageModal(src, title, subtitle) {
+  function openImageModal(src, title, subtitle, ctx = null) {
+    state.modalContext = ctx && ctx.index >= 0 ? ctx : null;
     modalBody.innerHTML = `
       <h3 style="margin:0 0 4px;">${escHtml(title)}</h3>
       <p class="muted" style="margin:0 0 10px;">${escHtml(subtitle || "")}</p>
-      <img class="modal-main-img" style="max-height:70vh;" src="${src}" alt="${escHtml(title)}" />
+      <img class="modal-main-img" style="max-height:66vh;" src="${src}" alt="${escHtml(title)}" />
+      ${buildModalNavHtml(state.modalContext)}
     `;
+    bindModalNavButtons();
     modalOverlay.classList.remove("hidden");
   }
   window._openImg = openImageModal;
 
-  document.getElementById("modal-close").addEventListener("click", () => modalOverlay.classList.add("hidden"));
+  document.getElementById("modal-close").addEventListener("click", closeModal);
   modalOverlay.addEventListener("click", (e) => {
-    if (e.target === modalOverlay) modalOverlay.classList.add("hidden");
+    if (e.target === modalOverlay) closeModal();
   });
 
   // ==================== INIT ====================

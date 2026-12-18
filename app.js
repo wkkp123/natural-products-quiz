@@ -52,9 +52,12 @@
 
   function updateBookmarkBadges() {
     const cnt = state.bookmarkedIds.size;
-    document.getElementById("bookmark-count").textContent = cnt;
-    document.getElementById("ref-bookmark-count").textContent = cnt;
-    document.getElementById("btn-view-bookmarks").disabled = cnt === 0;
+    const b1 = document.getElementById("bookmark-count");
+    const b2 = document.getElementById("ref-bookmark-count");
+    const btn = document.getElementById("btn-view-bookmarks");
+    if (b1) b1.textContent = cnt;
+    if (b2) b2.textContent = cnt;
+    if (btn) btn.disabled = cnt === 0;
   }
 
   function openBookmarkedConcepts() {
@@ -524,19 +527,31 @@
     advanceQuestion();
   });
 
-  document.getElementById("btn-start-quiz").addEventListener("click", () => startQuiz("normal"));
-  document.getElementById("btn-start-wrong").addEventListener("click", () => startQuiz("wrong"));
-  document.getElementById("btn-view-bookmarks").addEventListener("click", openBookmarkedConcepts);
-  document.getElementById("btn-export-bookmarks").addEventListener("click", exportBookmarks);
-  document.getElementById("btn-import-bookmarks").addEventListener("click", () => {
-    const inp = document.getElementById("input-import-bookmarks");
-    inp.value = "";
-    inp.click();
-  });
-  document.getElementById("input-import-bookmarks").addEventListener("change", (e) => {
-    const file = e.target.files && e.target.files[0];
-    handleImportBookmarksFile(file);
-  });
+  const btnStartQuiz = document.getElementById("btn-start-quiz");
+  if (btnStartQuiz) btnStartQuiz.addEventListener("click", () => startQuiz("normal"));
+  const btnStartWrong = document.getElementById("btn-start-wrong");
+  if (btnStartWrong) btnStartWrong.addEventListener("click", () => startQuiz("wrong"));
+  const btnViewBookmarks = document.getElementById("btn-view-bookmarks");
+  if (btnViewBookmarks) btnViewBookmarks.addEventListener("click", openBookmarkedConcepts);
+  const btnExport = document.getElementById("btn-export-bookmarks");
+  if (btnExport) btnExport.addEventListener("click", exportBookmarks);
+  const btnImport = document.getElementById("btn-import-bookmarks");
+  if (btnImport) {
+    btnImport.addEventListener("click", () => {
+      const inp = document.getElementById("input-import-bookmarks");
+      if (inp) {
+        inp.value = "";
+        inp.click();
+      }
+    });
+  }
+  const inpImport = document.getElementById("input-import-bookmarks");
+  if (inpImport) {
+    inpImport.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      handleImportBookmarksFile(file);
+    });
+  }
   document.getElementById("btn-q-bookmark").addEventListener("click", () => {
     if (!state.session) return;
     const item = state.session.questions[state.session.index];

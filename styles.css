@@ -417,15 +417,35 @@ body {
   object-fit: contain;
 }
 .structure-badge {
-  position: absolute;
-  top: 10px;
-  right: 12px;
   font-size: 0.72rem;
   color: var(--muted);
   background: var(--surface-2);
   padding: 2px 8px;
   border-radius: 6px;
   border: 1px solid var(--border);
+}
+.structure-top-tools {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.btn-rotate-mini {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.btn-rotate-mini:hover { border-color: var(--primary); color: var(--primary); }
+.btn-rotate-mini.active { background: var(--primary-soft); border-color: var(--primary); color: #115e59; }
+.rot-180 {
+  transform: rotate(180deg);
 }
 
 .options-grid {

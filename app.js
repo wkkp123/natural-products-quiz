@@ -36,7 +36,20 @@
     galLimit: 48,
     galOrderedList: [],
     modalContext: null,
+    rotate180: localStorage.getItem("np_rotate_180") !== "false",
   };
+
+  function applyGlobalRotateClass() {
+    const btn = document.getElementById("btn-global-rotate");
+    if (btn) {
+      btn.classList.toggle("active", state.rotate180);
+      btn.textContent = state.rotate180 ? "🔄 구조식 180° 회전 ON" : "🔄 구조식 180° 회전 OFF";
+    }
+    const qImg = document.getElementById("q-structure-img");
+    const qBtn = document.getElementById("btn-q-rotate");
+    if (qImg) qImg.classList.toggle("rot-180", state.rotate180);
+    if (qBtn) qBtn.classList.toggle("active", state.rotate180);
+  }
 
   function saveWrongIds() {
     localStorage.setItem("np_wrong_ids", JSON.stringify([...state.wrongIds]));
@@ -386,6 +399,9 @@
 
     const imgEl = document.getElementById("q-structure-img");
     imgEl.src = item.structure_image;
+    imgEl.classList.toggle("rot-180", state.rotate180 && item.structure_source === "pubchem");
+    const qRotBtn = document.getElementById("btn-q-rotate");
+    if (qRotBtn) qRotBtn.classList.toggle("active", imgEl.classList.contains("rot-180"));
     document.getElementById("q-structure-badge").textContent =
       item.structure_source === "pubchem" ? "NIH PubChem 검증 구조식" : "원본 PDF 구조식";
 
@@ -596,6 +612,24 @@
       handleImportBookmarksFile(file);
     });
   }
+  const btnGlobalRotate = document.getElementById("btn-global-rotate");
+  if (btnGlobalRotate) {
+    btnGlobalRotate.addEventListener("click", () => {
+      state.rotate180 = !state.rotate180;
+      localStorage.setItem("np_rotate_180", String(state.rotate180));
+      applyGlobalRotateClass();
+      renderReference();
+    });
+  }
+  const btnQRotate = document.getElementById("btn-q-rotate");
+  if (btnQRotate) {
+    btnQRotate.addEventListener("click", () => {
+      const qImg = document.getElementById("q-structure-img");
+      if (!qImg) return;
+      const now = qImg.classList.toggle("rot-180");
+      btnQRotate.classList.toggle("active", now);
+    });
+  }
   document.getElementById("btn-q-bookmark").addEventListener("click", () => {
     if (!state.session) return;
     const item = state.session.questions[state.session.index];
@@ -738,9 +772,10 @@
             const tr = document.createElement("tr");
             const isMarked = state.bookmarkedIds.has(c.id);
             const note = getNote(c.id);
+            const rotCls = state.rotate180 && c.structure_source === "pubchem" ? "rot-180" : "";
             tr.innerHTML = `
               <td style="text-align:center;"><button type="button" class="mini-star-btn ${isMarked ? "active" : ""}" title="체크">${isMarked ? "★" : "☆"}</button></td>
-              <td>${c.structure_image ? `<img class="tbl-struct-img" src="${c.structure_image}" loading="lazy" alt="${escHtml(c.name)}" />` : "-"}</td>
+              <td>${c.structure_image ? `<img class="tbl-struct-img ${rotCls}" src="${c.structure_image}" loading="lazy" alt="${escHtml(c.name)}" />` : "-"}</td>
               <td><strong>${escHtml(c.name)}</strong>${c.name_ko ? `<br/><span class="muted">${escHtml(c.name_ko)}</span>` : ""}${note ? `<div class="note-preview">📝 ${escHtml(note)}</div>` : ""}</td>
               <td>${escHtml(c.skeleton)}</td>
               <td>${escHtml(c.pathway || "-")}</td>
@@ -770,8 +805,9 @@
             const isMarked = state.bookmarkedIds.has(c.id);
             const note = getNote(c.id);
             card.className = "comp-card";
+            const rotCls = state.rotate180 && c.structure_source === "pubchem" ? "rot-180" : "";
             card.innerHTML = `
-              <div class="comp-card-img">${c.structure_image ? `<img src="${c.structure_image}" loading="lazy" alt="${escHtml(c.name)}" />` : "이미지 없음"}</div>
+              <div class="comp-card-img">${c.structure_image ? `<img class="${rotCls}" src="${c.structure_image}" loading="lazy" alt="${escHtml(c.name)}" />` : "이미지 없음"}</div>
               <div class="card-top-row">
                 <div>
                   <h4>${escHtml(c.name)}</h4>
@@ -949,6 +985,7 @@
       `;
     }
     const isMarked = state.bookmarkedIds.has(c.id);
+    const isRot = state.rotate180 && c.structure_source === "pubchem";
     modalBody.innerHTML = `
       <div class="q-header-row" style="padding-right:42px;">
         <div class="q-meta">
@@ -956,10 +993,13 @@
           <span class="tag">${escHtml(c.subcategory)}</span>
           <span class="tag">${escHtml(c.skeleton)}</span>
         </div>
-        <button type="button" id="modal-star-btn" class="btn-bookmark ${isMarked ? "active" : ""}">${isMarked ? "⭐ 체크됨" : "☆ 체크"}</button>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button type="button" id="modal-rotate-btn" class="btn-rotate-mini ${isRot ? "active" : ""}" title="180° 회전 토글">🔄 180°</button>
+          <button type="button" id="modal-star-btn" class="btn-bookmark ${isMarked ? "active" : ""}">${isMarked ? "⭐ 체크됨" : "☆ 체크"}</button>
+        </div>
       </div>
       <h2 style="margin:6px 0 2px;">${escHtml(c.name)} ${c.name_ko ? `<span class="muted" style="font-size:1rem;">(${escHtml(c.name_ko)})</span>` : ""}</h2>
-      ${c.structure_image ? `<img class="modal-main-img" src="${c.structure_image}" alt="${escHtml(c.name)}" />` : ""}
+      ${c.structure_image ? `<img id="modal-struct-img" class="modal-main-img ${isRot ? "rot-180" : ""}" src="${c.structure_image}" alt="${escHtml(c.name)}" />` : ""}
       <div class="exp-grid">
         <div class="exp-item"><strong>생합성 경로</strong><span>${escHtml(c.pathway || "-")}</span></div>
         <div class="exp-item"><strong>기원생약 / 분포</strong><span>${escHtml(c.source || "-")}</span></div>
@@ -973,6 +1013,15 @@
       ${pdfHtml}
       ${buildModalNavHtml(state.modalContext)}
     `;
+    const modalRotBtn = modalBody.querySelector("#modal-rotate-btn");
+    if (modalRotBtn) {
+      modalRotBtn.addEventListener("click", () => {
+        const mImg = modalBody.querySelector("#modal-struct-img");
+        if (!mImg) return;
+        const now = mImg.classList.toggle("rot-180");
+        modalRotBtn.classList.toggle("active", now);
+      });
+    }
     modalBody.querySelector("#modal-star-btn").addEventListener("click", (e) => {
       const now = toggleBookmark(c.id);
       e.currentTarget.classList.toggle("active", now);
@@ -1006,6 +1055,7 @@
   });
 
   // ==================== INIT ====================
+  applyGlobalRotateClass();
   updateWrongBadge();
   updateBookmarkBadges();
   renderCategoryChips();

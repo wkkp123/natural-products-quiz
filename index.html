@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>천연물화학 구조식 퀴즈 &amp; 골격별 총정리</title>
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <header class="topbar">
@@ -130,7 +130,10 @@
 
           <div class="structure-stage" id="q-structure-wrap">
             <img id="q-structure-img" alt="화학 구조식" />
-            <span class="structure-badge" id="q-structure-badge"></span>
+            <div class="structure-top-tools">
+              <button type="button" id="btn-q-rotate" class="btn-rotate-mini" title="구조식 180° 회전 토글">🔄 180°</button>
+              <span class="structure-badge" id="q-structure-badge"></span>
+            </div>
           </div>
 
           <!-- Multiple Choice Options -->
@@ -186,6 +189,9 @@
           <input type="text" id="ref-search" placeholder="성분명(영문/한글), 골격, 기원생약, 약리작용, 확인시험 검색..." />
         </div>
         <div class="ref-actions">
+          <button type="button" id="btn-global-rotate" class="btn btn-star-filter active" title="구조식 이미지 180° 회전 전체 토글">
+            🔄 구조식 180° 회전 ON
+          </button>
           <button type="button" id="btn-ref-bookmark-only" class="btn btn-star-filter">
             ⭐ 체크만 보기 (<span id="ref-bookmark-count">0</span>)
           </button>
@@ -324,7 +330,7 @@
     </div>
   </div>
 
-  <script src="data.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="data.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

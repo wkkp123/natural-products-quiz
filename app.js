@@ -54,7 +54,98 @@
     const cnt = state.bookmarkedIds.size;
     document.getElementById("bookmark-count").textContent = cnt;
     document.getElementById("ref-bookmark-count").textContent = cnt;
-    document.getElementById("btn-start-bookmark").disabled = cnt === 0;
+    document.getElementById("btn-view-bookmarks").disabled = cnt === 0;
+  }
+
+  function openBookmarkedConcepts() {
+    // Switch to Reference tab and enable "Bookmarked only" filter so user reviews concepts directly
+    document.querySelectorAll(".nav-tab").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+    document.querySelector('.nav-tab[data-tab="reference"]').classList.add("active");
+    document.getElementById("tab-reference").classList.add("active");
+
+    state.refOnlyBookmarked = true;
+    state.refCategory = "ALL";
+    state.refSearch = "";
+    document.getElementById("ref-search").value = "";
+    document.getElementById("btn-ref-bookmark-only").classList.add("active");
+    renderRefPills();
+    renderReference();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function exportBookmarks() {
+    const ids = [...state.bookmarkedIds];
+    if (!ids.length) {
+      alert("체크한 성분이 아직 없습니다. 문제나 도감에서 ⭐ 체크 후 내보내기 해주세요!");
+      return;
+    }
+    const validMap = new Map(COMPOUNDS.map((c) => [c.id, c.name]));
+    const payload = {
+      app: "natural-products-quiz",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      count: ids.length,
+      bookmarkedIds: ids,
+      names: ids.map((id) => validMap.get(id) || id),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const dateStr = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `천연물화학_체크목록_${dateStr}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function handleImportBookmarksFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || "{}"));
+        const rawIds = Array.isArray(parsed)
+          ? parsed
+          : Array.isArray(parsed.bookmarkedIds)
+          ? parsed.bookmarkedIds
+          : null;
+        if (!rawIds) {
+          alert("올바른 체크 목록 파일(.json)이 아닙니다.");
+          return;
+        }
+        const validSet = new Set(COMPOUNDS.map((c) => c.id));
+        const validImported = rawIds.filter((id) => validSet.has(id));
+        if (!validImported.length) {
+          alert("파일 안에 일치하는 성분 데이터가 없습니다.");
+          return;
+        }
+
+        let replace = true;
+        if (state.bookmarkedIds.size > 0) {
+          replace = confirm(
+            `불러온 체크 성분 ${validImported.length}개를 적용합니다.\n\n[확인] 기존 내 체크(${state.bookmarkedIds.size}개)를 지우고 파일 내용으로 교체\n[취소] 기존 내 체크에 합치기`
+          );
+        }
+        if (replace) {
+          state.bookmarkedIds = new Set(validImported);
+        } else {
+          validImported.forEach((id) => state.bookmarkedIds.add(id));
+        }
+        saveBookmarkedIds();
+        // Refresh current quiz bookmark button if a quiz is open
+        if (state.session && state.session.questions[state.session.index]) {
+          updateQuestionBookmarkBtn(state.session.questions[state.session.index]);
+        }
+        openBookmarkedConcepts();
+        alert(`✅ 총 ${state.bookmarkedIds.size}개 체크 성분이 적용되었습니다!`);
+      } catch (err) {
+        alert("파일을 읽는 중 오류가 발생했습니다. JSON 파일인지 확인해 주세요.");
+      }
+    };
+    reader.readAsText(file, "utf-8");
   }
 
   function toggleBookmark(id) {
@@ -435,7 +526,17 @@
 
   document.getElementById("btn-start-quiz").addEventListener("click", () => startQuiz("normal"));
   document.getElementById("btn-start-wrong").addEventListener("click", () => startQuiz("wrong"));
-  document.getElementById("btn-start-bookmark").addEventListener("click", () => startQuiz("bookmark"));
+  document.getElementById("btn-view-bookmarks").addEventListener("click", openBookmarkedConcepts);
+  document.getElementById("btn-export-bookmarks").addEventListener("click", exportBookmarks);
+  document.getElementById("btn-import-bookmarks").addEventListener("click", () => {
+    const inp = document.getElementById("input-import-bookmarks");
+    inp.value = "";
+    inp.click();
+  });
+  document.getElementById("input-import-bookmarks").addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    handleImportBookmarksFile(file);
+  });
   document.getElementById("btn-q-bookmark").addEventListener("click", () => {
     if (!state.session) return;
     const item = state.session.questions[state.session.index];

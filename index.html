@@ -35,8 +35,8 @@
             <p class="muted">강의자료에 수록된 성분만 출제됩니다. (NIH PubChem 검증 구조식 + PDF 원본 비교 지원)</p>
           </div>
           <div class="wrong-badge-wrap">
-            <button id="btn-start-bookmark" class="btn btn-star" disabled>
-              ⭐ 체크한 문제 복습 (<span id="bookmark-count">0</span>)
+            <button id="btn-view-bookmarks" class="btn btn-star" disabled>
+              ⭐ 체크한 성분 개념 보기 (<span id="bookmark-count">0</span>)
             </button>
             <button id="btn-start-wrong" class="btn btn-warn" disabled>
               🔁 오답노트 복습 (<span id="wrong-count">0</span>)
@@ -185,6 +185,13 @@
           <button type="button" id="btn-ref-bookmark-only" class="btn btn-star-filter">
             ⭐ 체크만 보기 (<span id="ref-bookmark-count">0</span>)
           </button>
+          <button type="button" id="btn-export-bookmarks" class="btn btn-ghost" title="체크한 성분 목록을 JSON 파일로 저장하여 공유">
+            📤 체크 내보내기
+          </button>
+          <button type="button" id="btn-import-bookmarks" class="btn btn-ghost" title="공유받은 체크 목록 파일 불러오기">
+            📥 체크 불러오기
+          </button>
+          <input type="file" id="input-import-bookmarks" accept=".json,application/json" class="hidden" />
           <div class="seg-control" id="ref-view-group">
             <button type="button" class="seg-btn active" data-view="table">📋 골격별 표</button>
             <button type="button" class="seg-btn" data-view="cards">🃏 구조식 카드</button>
